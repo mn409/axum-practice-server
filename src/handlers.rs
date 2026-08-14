@@ -1,5 +1,5 @@
 use axum::{Json, extract::{Path, State}};
-use crate::models::{AppState, Greet, NewTask, UpdateTask, DeleteTask};
+use crate::models::{ApiResponse, AppState, DeleteTask, Greet, NewTask, Task, UpdateTask};
 
 pub async fn hello() -> String {
     "Hello from Axumm!".to_string()
@@ -23,18 +23,18 @@ pub async fn add_task(State(state): State<AppState>, body: String) -> String {
     format!("Task added! Total task: {}", tasks.len())
 }
 
-pub async fn list_tasks_db(State(state): State<AppState>) -> String {
-    let rows = sqlx::query_as::<_, (i32, String, String, String)>(
+pub async fn list_tasks_db(State(state): State<AppState>) -> Json<Vec<Task>> {
+    let rows = sqlx::query_as::<_, Task>(
         "SELECT id, title, description, status FROM tasks"
     )
     .fetch_all(&state.pool)
     .await
     .unwrap();
 
-    format!("{:?}", rows)
+    Json(rows)
 }
 
-pub async fn add_task_db(State(state): State<AppState>, Json(payload): Json<NewTask>) -> String {    
+pub async fn add_task_db(State(state): State<AppState>, Json(payload): Json<NewTask>) -> Json<ApiResponse> {    
     let result = sqlx::query(
     "INSERT INTO tasks (id, title, description, status) VALUES ($1, $2, $3, $4)"
     )
@@ -46,10 +46,12 @@ pub async fn add_task_db(State(state): State<AppState>, Json(payload): Json<NewT
     .await
     .unwrap();
 
-    format!("Task inserted! Rows affected: {}", result.rows_affected())
+    Json(ApiResponse { 
+        message: format!("Task inserted! Rows affected: {}", result.rows_affected()) 
+    })
 }
 
-pub async fn update_task_db(State(state): State<AppState>, Json(payload): Json<UpdateTask>) -> String {
+pub async fn update_task_db(State(state): State<AppState>, Json(payload): Json<UpdateTask>) -> Json<ApiResponse> {
     let result = sqlx::query(
         "UPDATE tasks SET status = $1 WHERE id = $2"
     )
@@ -59,10 +61,12 @@ pub async fn update_task_db(State(state): State<AppState>, Json(payload): Json<U
     .await
     .unwrap();
 
-    format!("Task updated! Rows affected: {}", result.rows_affected())
+    Json(ApiResponse { 
+        message: format!("Task updated! Rows affected: {}", result.rows_affected()) 
+    })
 }
 
-pub async fn delete_task(State(state): State<AppState>, Json(payload): Json<DeleteTask>) -> String {
+pub async fn delete_task(State(state): State<AppState>, Json(payload): Json<DeleteTask>) -> Json<ApiResponse> {
    let result = sqlx::query(
             "DELETE FROM tasks WHERE id = $1"
      )
@@ -71,5 +75,7 @@ pub async fn delete_task(State(state): State<AppState>, Json(payload): Json<Dele
     .await
     .unwrap();
 
-format!("Task deleted! Rows affected: {}", result.rows_affected())
+Json(ApiResponse { 
+        message: format!("Task deleted! Rows affected: {}", result.rows_affected()) 
+    })
 }
